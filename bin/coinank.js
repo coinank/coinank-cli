@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from 'node:module'
 import { Command } from 'commander'
 import { registerConfig } from '../src/commands/config.js'
 import { registerFr } from '../src/commands/fr.js'
@@ -20,12 +21,15 @@ import { registerOrderbook } from '../src/commands/orderbook.js'
 import { registerOrderflow } from '../src/commands/orderflow.js'
 import { registerNet } from '../src/commands/net.js'
 
+const require = createRequire(import.meta.url)
+const { version } = require('../package.json')
+
 const program = new Command()
 
 program
   .name('coinank')
   .description('CoinAnk OpenAPI CLI — cryptocurrency derivatives data')
-  .version('1.0.5')
+  .version(version)
   .addHelpText('after', `
 Environment:
   COINANK_API_KEY    Your CoinAnk API key (alternative to 'coinank config set apikey')
