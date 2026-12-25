@@ -19,13 +19,14 @@ import { registerMarketOrder } from '../src/commands/marketOrder.js'
 import { registerOrderbook } from '../src/commands/orderbook.js'
 import { registerOrderflow } from '../src/commands/orderflow.js'
 import { registerNet } from '../src/commands/net.js'
+import { registerMcp } from '../src/commands/mcp.js'
 
 const program = new Command()
 
 program
   .name('coinank')
   .description('CoinAnk OpenAPI CLI — cryptocurrency derivatives data')
-  .version('1.0.5')
+  .version('1.1.0')
   .addHelpText('after', `
 Environment:
   COINANK_API_KEY    Your CoinAnk API key (alternative to 'coinank config set apikey')
@@ -49,6 +50,7 @@ Examples:
   coinank orderflow                # Order flow list
   coinank net                      # Net long/short positions
   coinank news                     # Latest news
+  coinank mcp                      # MCP server that lets AI control K-line Pro
   coinank fr --json                # Raw JSON output
   coinank kline BTCUSDT --csv      # CSV export
 `)
@@ -72,5 +74,6 @@ registerMarketOrder(program)
 registerOrderbook(program)
 registerOrderflow(program)
 registerNet(program)
+registerMcp(program)
 
 program.parse()

@@ -333,6 +333,44 @@ VIP3+
 
 ---
 
+### `mcp` — Let AI control your K-line Pro chart
+
+An [MCP](https://modelcontextprotocol.io) server that lets AI clients read and control a [CoinAnk K-line Pro](https://coinank.com/proChart) chart open on the same computer: switch symbols, add indicators, draw levels, run scripts and take snapshots. It cannot place orders and needs no API key.
+
+1. Add it to your AI client. For Claude Desktop, edit `claude_desktop_config.json`:
+
+   ```json
+   {
+     "mcpServers": {
+       "coinank": {
+         "command": "npx",
+         "args": ["-y", "@coinank/coinank-cli@latest", "mcp"]
+       }
+     }
+   }
+   ```
+
+2. Restart the AI client. It starts the server for you.
+3. Open K-line Pro, click **MCP** in the bottom bar and turn on the local bridge. The status changes to **Connected**.
+
+Options: `-p/--port` (default: 17891), `--debug`
+
+| Variable | Purpose |
+|----------|---------|
+| `COINANK_MCP_BRIDGE_PORT` | Local port; must match the one in K-line Pro |
+| `COINANK_MCP_BRIDGE_TOKEN` | Shared token; must match the one in K-line Pro |
+
+If it does not connect:
+
+- **Local service not running**: restart the AI client and check that both sides use the same port.
+- **`port_in_use`**: another AI client already runs this server. Only one can use a port at a time, so close the other client and restart this one.
+- **Token mismatch**: copy the config from K-line Pro again, then restart the AI client.
+- **Blocked by browser**: allow local network access for coinank.com in the browser's site settings, then reload.
+
+The server listens on `127.0.0.1` only and accepts browser requests from CoinAnk and localhost pages. To let AI query market data directly, use the remote MCP server at `https://open-api.coinank.com/mcp` with your API key in the `apikey` header.
+
+---
+
 ### `config` — Configuration
 
 ```bash
