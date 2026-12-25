@@ -1,7 +1,7 @@
 /** Stdio MCP server plus the loopback bridge that K-line Pro connects to. stdout carries JSON-RPC only. */
 
 import { McpServer } from './protocol.js'
-import { WorkspaceBridge } from './workspaceBridge.js'
+import { WorkspaceBridge, DEFAULT_BRIDGE_PORT } from './workspaceBridge.js'
 import { createWorkspaceTools } from './workspaceTools.js'
 import { createWorkspaceResources } from './workspaceResources.js'
 
@@ -14,8 +14,11 @@ export async function startMcpServer({ port, debug = process.env.COINANK_MCP_DEB
     }
     : null
 
-  // Without a port the bridge reads COINANK_MCP_BRIDGE_PORT.
-  const bridge = new WorkspaceBridge({ port, onDebug })
+  // An empty or zero port would make the system pick a random one, which K-line Pro could never find.
+  const bridge = new WorkspaceBridge({
+    port: port || Number(process.env.COINANK_MCP_BRIDGE_PORT) || DEFAULT_BRIDGE_PORT,
+    onDebug,
+  })
   await bridge.start()
 
   const server = new McpServer({

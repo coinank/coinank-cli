@@ -32,7 +32,8 @@ function extractIndicatorAnnotation(jsCode) {
   return {
     kind: m[1].toLowerCase(),
     name: m[2].trim(),
-    pane: m[3] ? m[3].toLowerCase() : 'sub',
+    // Like the script engine: strategies go on the main chart unless told otherwise.
+    pane: m[3]?.toLowerCase() || (m[1].toLowerCase() === 'strategy' ? 'main' : 'sub'),
     explicit: true,
   }
 }

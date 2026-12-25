@@ -82,6 +82,7 @@ test('reads the script header like the chart page does', () => {
     [`${pine}strategy("Strat")\nplot(close)`, 'pine', 'Strat', 'main'],
     [`${pine}strategy("Strat", overlay=false)\nplot(close)`, 'pine', 'Strat', 'sub'],
     ['// @indicator("JS one", pane="main")\nplot(close, "c")', 'js', 'JS one', 'main'],
+    ['// @strategy("JS strat")\nplot(close, "c")', 'js', 'JS strat', 'main'],
     ['plot(close, "c")', 'js', 'Custom Script', 'sub'],
     ['', 'js', 'Custom Script', 'sub'],
   ]) {
