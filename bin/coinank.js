@@ -26,7 +26,7 @@ const program = new Command()
 program
   .name('coinank')
   .description('CoinAnk OpenAPI CLI — cryptocurrency derivatives data')
-  .version('1.1.1')
+  .version('1.1.2')
   .addHelpText('after', `
 Environment:
   COINANK_API_KEY    Your CoinAnk API key (alternative to 'coinank config set apikey')

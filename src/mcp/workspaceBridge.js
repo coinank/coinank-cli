@@ -22,6 +22,7 @@ export const DEFAULT_MAX_CLIENTS = 16
 const DELEGATED_DAEMON_SERVICE = 'coinank-desktop-mcp-bridge'
 const DELEGATED_PROBE_TIMEOUT_MS = 2_000
 export const MAX_BODY_BYTES = 512 * 1024
+const OVERSIZED_DRAIN_TIMEOUT_MS = 2_000
 const MAX_META_JSON_BYTES = 2048
 
 const FORBIDDEN_FETCH_DESTS = Object.freeze(new Set([
@@ -196,19 +197,41 @@ function safeTokenEquals(a, b) {
   return crypto.timingSafeEqual(bufA, bufB)
 }
 
+// Closing the socket while the client is still sending makes it see EPIPE / ECONNRESET instead of the 413.
+// Discard the rest of the body first; the time limit stops a client that never finishes.
+function drainOversizedBody(req) {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(finish, OVERSIZED_DRAIN_TIMEOUT_MS)
+    timer.unref?.()
+    req.once('end', finish)
+    req.once('close', finish)
+    req.on('error', finish)
+    req.resume()
+  })
+}
+
 function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = []
     let total = 0
-    req.on('data', (chunk) => {
+    const onData = (chunk) => {
       total += chunk.length
       if (total > maxBytes) {
-        req.destroy()
-        reject(new Error('Request body too large'))
+        req.off('data', onData)
+        req.pause()
+        const err = new Error(`Request body too large (limit ${Math.floor(maxBytes / 1024)} KB)`)
+        err.statusCode = 413
+        err.code = 'PAYLOAD_TOO_LARGE'
+        reject(err)
         return
       }
       chunks.push(chunk)
-    })
+    }
+    req.on('data', onData)
     req.on('end', () => {
       const text = Buffer.concat(chunks).toString('utf8').trim()
       if (!text) return resolve({})
@@ -524,6 +547,19 @@ export class WorkspaceBridge {
     res.end(JSON.stringify(body))
   }
 
+  async _sendBodyError(req, res, err) {
+    if (err?.statusCode !== 413) {
+      this._sendJson(res, 400, { ok: false, error: err.message })
+      return
+    }
+    await drainOversizedBody(req)
+    if (res.destroyed || res.writableEnded) return
+    res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close' })
+    res.end(JSON.stringify({ ok: false, code: err.code, error: err.message }), () => {
+      try { req.socket?.destroy() } catch (_) {}
+    })
+  }
+
   async _handleHttp(req, res) {
     if (!isAllowedBridgeHost(req.headers.host)) {
       this._sendJson(res, 403, { ok: false, error: 'Host header not allowed by CoinAnk MCP bridge (loopback only)' })
@@ -679,7 +715,7 @@ export class WorkspaceBridge {
     try {
       body = await readJsonBody(req)
     } catch (err) {
-      this._sendJson(res, 400, { ok: false, error: err.message })
+      await this._sendBodyError(req, res, err)
       return
     }
 
@@ -711,7 +747,7 @@ export class WorkspaceBridge {
     try {
       body = await readJsonBody(req)
     } catch (err) {
-      this._sendJson(res, 400, { ok: false, error: err.message })
+      await this._sendBodyError(req, res, err)
       return
     }
     const clientId = typeof body.clientId === 'string' ? body.clientId : ''

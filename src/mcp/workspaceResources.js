@@ -38,6 +38,7 @@ Auto-subscribed whenever referenced or declared via \`// @data ...\`:
 - \`plotshape(condArr, { shape: "triangleup", location: "belowbar", color: "#26a69a", text: "BUY" })\`
 - \`bgcolor(condArr, "rgba(239,83,80,0.12)")\`, \`barcolor(colorArr)\`
 - Dynamic objects: \`line.new(...)\`, \`box.new(...)\`, \`label.new(...)\`, \`table.new(position.top_right, cols, rows)\`
+- Pine Script only: \`tile.table(...)\` and \`tile.chart(...)\` show up to 3 tables or charts in the Pine Tiles panel below the chart
 
 ## 5. Sandbox Limits
 - Max 64 plots (including \`display.none\` plots, which stay in plot order with \`hidden: true\` in MCP test results so \`plot_N\` numbering matches TradingView), 64 hlines, 64 fills, 8 barcolor layers, 64 shape series, 16 bgcolors, 200 lines/boxes/labels, 4 tables (64 cells each).

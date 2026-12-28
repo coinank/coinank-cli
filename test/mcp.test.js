@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import http from 'node:http'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { readScriptMeta } from '../src/mcp/scriptMeta.js'
-import { ALLOWED_BRIDGE_COMMANDS } from '../src/mcp/workspaceBridge.js'
+import { ALLOWED_BRIDGE_COMMANDS, WorkspaceBridge } from '../src/mcp/workspaceBridge.js'
 
 const PORT = 18974
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
@@ -89,4 +90,36 @@ test('reads the script header like the chart page does', () => {
     const { detectedLanguage, annotation } = readScriptMeta({ code })
     assert.deepEqual([detectedLanguage, annotation.name, annotation.pane], expected, code)
   }
+})
+
+test('answers 413 instead of resetting the connection when a chart result is too large', { timeout: 20_000 }, async (t) => {
+  const bridge = new WorkspaceBridge({ port: PORT + 1, token: 'secret' })
+  await bridge.start()
+  t.after(() => bridge.stop())
+  const post = (options, write) => new Promise((resolve, reject) => {
+    const req = http.request({
+      host: '127.0.0.1', port: PORT + 1, path: '/result', method: 'POST', agent: false, ...options,
+      headers: { Origin: 'https://coinank.com', 'X-CoinAnk-MCP-Token': 'secret', 'Content-Type': 'application/json', ...options.headers },
+    }, (res) => {
+      let text = ''
+      res.on('data', (chunk) => { text += chunk })
+      res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(text) }))
+    })
+    req.on('error', reject)
+    write(req)
+  })
+  const large = Buffer.alloc(8 * 1024 * 1024, 'a')
+  const expected = { ok: false, code: 'PAYLOAD_TOO_LARGE', error: 'Request body too large (limit 512 KB)' }
+  for (const headers of [{ 'Content-Length': large.length }, { 'Transfer-Encoding': 'chunked' }]) {
+    assert.deepEqual(await post({ headers }, (req) => req.end(large)), { status: 413, body: expected })
+  }
+
+  // A client that stops half way still gets its answer.
+  const startedAt = Date.now()
+  const stalled = await post({ headers: { 'Content-Length': large.length } }, (req) => req.write(large.subarray(0, 600 * 1024)))
+  assert.deepEqual(stalled, { status: 413, body: expected })
+  assert.ok(Date.now() - startedAt < 5_000)
+
+  assert.equal((await post({}, (req) => req.end('{broken'))).status, 400)
+  assert.equal((await fetch(`http://127.0.0.1:${PORT + 1}/health`, { headers: { Origin: 'https://coinank.com' } })).status, 200)
 })
